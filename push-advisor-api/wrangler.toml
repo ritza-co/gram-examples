@@ -1,0 +1,14 @@
+name = "gram-oauth"
+main = "index.js"
+compatibility_date = "2024-08-13"
+
+[env.production]
+name = "gram-oauth"
+route = "gram-oauth.abdulbaaridavids04.workers.dev/*"
+
+# Environment variables for FusionAuth configuration
+# Set these using: wrangler secret put VARIABLE_NAME
+# [vars]
+# FUSIONAUTH_URL = "https://fusionauth.ritza.io"
+# FUSIONAUTH_CLIENT_ID = "your-client-id"
+# FUSIONAUTH_CLIENT_SECRET = "your-client-secret"

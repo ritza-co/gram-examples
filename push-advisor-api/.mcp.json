@@ -1,0 +1,54 @@
+{
+  "name": "push-advisor-api",
+  "version": "1.0.0",
+  "description": "A simple API to help decide when it's appropriate to push code",
+  "oauth": {
+    "authorization_url": "https://fusionauth.ritza.co/oauth2/authorize",
+    "token_url": "https://fusionauth.ritza.co/oauth2/token",
+    "client_id": "36ee0b1b-04d7-436d-9ec8-320cfa8b8319",
+    "client_secret": "nbgW4rSI2ZoFAGps9Dks3XU769YRnqTWF1egwJsbGlk",
+    "scopes": ["api:read", "api:write"],
+    "redirect_uri": "https://gram.example.com/oauth/push-advisor-api/callback"
+  },
+  "tools": [
+    {
+      "name": "can_i_push_to_prod",
+      "description": "Check if it's safe to push to production based on the current day",
+      "endpoint": "/can-i-push-to-prod",
+      "method": "GET",
+      "required_scopes": ["api:read"]
+    },
+    {
+      "name": "vibe_check",
+      "description": "Get a random vibe check for pushing code",
+      "endpoint": "/vibe-check", 
+      "method": "GET",
+      "required_scopes": ["api:read"]
+    },
+    {
+      "name": "get_api_index",
+      "description": "Get API documentation and available endpoints",
+      "endpoint": "/index",
+      "method": "GET",
+      "required_scopes": []
+    },
+    {
+      "name": "get_deploy_history",
+      "description": "Get deployment history for authenticated user (OAuth required)",
+      "endpoint": "/deploy-history",
+      "method": "GET",
+      "required_scopes": ["api:read"]
+    },
+    {
+      "name": "get_oauth_discovery",
+      "description": "Get OAuth Authorization Server Discovery metadata",
+      "endpoint": "/.well-known/oauth-authorization-server",
+      "method": "GET",
+      "required_scopes": []
+    }
+  ],
+  "server": {
+    "base_url": "https://gram-oauth.abdulbaaridavids04.workers.dev",
+    "supports_unauthenticated": true
+  }
+}

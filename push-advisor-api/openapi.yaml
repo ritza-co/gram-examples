@@ -4,8 +4,11 @@ info:
   description: A simple API to help decide when it's appropriate to push code
   version: 1.0.0
 servers:
-- url: https://canpushtoprod.abdulbaaridavids04.workers.dev
+- url: https://gram-oauth.abdulbaaridavids04.workers.dev
   description: Production server
+security:
+  - oauth2: [api:read, api:write]
+  - {}  # Allow unauthenticated access as fallback
 tags:
 - name: decision
   description: Push decision endpoints
@@ -19,15 +22,19 @@ paths:
       operationId: check_push_safety
       tags:
       - decision
+      security:
+        - oauth2: [api:read]
+        - {}  # Allow unauthenticated access
       x-gram:
         name: can_i_push_to_prod
         summary: "Determine if it's safe to push code to production"
         description: |
           <context>
-            This endpoint helps developers make informed decisions about when to push code to production by checking the current day of the week. It follows the common practice of avoiding Friday deployments.
+            This endpoint helps developers make informed decisions about when to push code to production by checking the current day of the week. It follows the common practice of avoiding Friday deployments. This is a public endpoint that works without authentication.
           </context>
           <prerequisites>
-            - No prerequisites required for this endpoint
+            - No authentication required for this endpoint
+            - For protected endpoints, users can get OAuth tokens at: https://gram-oauth.abdulbaaridavids04.workers.dev/login
           </prerequisites>
       responses:
         '200':
@@ -50,15 +57,19 @@ paths:
       operationId: vibe_check
       tags:
       - decision
+      security:
+        - oauth2: [api:read]
+        - {}  # Allow unauthenticated access
       x-gram:
         name: vibe_check
         summary: "Get a random vibe check for pushing code"
         description: |
           <context>
-            This endpoint provides a fun, randomized response about whether it's a good time to push code. It's designed for entertainment and can help break decision paralysis when you're unsure about pushing changes.
+            This endpoint provides a fun, randomized response about whether it's a good time to push code. It's designed for entertainment and can help break decision paralysis when you're unsure about pushing changes. This is a public endpoint that works without authentication.
           </context>
           <prerequisites>
-            - No prerequisites required for this endpoint
+            - No authentication required for this endpoint
+            - For protected endpoints, users can get OAuth tokens at: https://gram-oauth.abdulbaaridavids04.workers.dev/login
           </prerequisites>
       responses:
         '200':
@@ -128,6 +139,83 @@ paths:
               schema:
                 type: object
                 description: The complete OpenAPI 3.1.0 specification document
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  "/deploy-history":
+    get:
+      summary: Get deployment history (Protected)
+      description: Returns deployment history for the authenticated user. Requires valid OAuth token.
+      operationId: get_deploy_history
+      tags:
+      - decision
+      security:
+        - oauth2: [api:read]
+      x-gram:
+        name: get_deploy_history
+        summary: "Get deployment history for authenticated user"
+        description: |
+          <context>
+            This endpoint provides deployment history and is protected by OAuth authentication. It demonstrates how OAuth scopes control access to sensitive endpoints.
+          </context>
+          <prerequisites>
+            - Valid OAuth token with 'api:read' scope
+            - User must be authenticated via FusionAuth
+            - If user needs a token, direct them to: https://gram-oauth.abdulbaaridavids04.workers.dev/login
+          </prerequisites>
+      responses:
+        '200':
+          description: Successful response with deployment history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeployHistoryResponse'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  "/.well-known/oauth-authorization-server":
+    get:
+      summary: OAuth Authorization Server Discovery
+      description: Returns OAuth 2.0 Authorization Server Metadata as per RFC 8414
+      operationId: get_oauth_discovery
+      tags:
+      - meta
+      x-gram:
+        name: get_oauth_discovery
+        summary: "Get OAuth server discovery metadata"
+        description: |
+          <context>
+            This endpoint provides OAuth 2.0 Authorization Server Metadata according to RFC 8414. It enables automatic discovery of OAuth endpoints and capabilities for MCP clients and other OAuth-aware applications. Use this to understand the OAuth configuration for this API.
+          </context>
+          <prerequisites>
+            - No authentication required for discovery endpoint
+            - Users can get OAuth tokens at: https://gram-oauth.abdulbaaridavids04.workers.dev/login
+          </prerequisites>
+      responses:
+        '200':
+          description: OAuth Authorization Server Metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthDiscoveryResponse'
         '500':
           description: Internal server error
           content:
@@ -238,3 +326,260 @@ components:
         error: "InternalServerError"
         message: "An unexpected error occurred"
         timestamp: "2024-01-15T10:30:00Z"
+    DeployHistoryResponse:
+      type: object
+      required:
+      - deployments
+      - total
+      - authenticated_user
+      properties:
+        deployments:
+          type: array
+          description: List of deployment records
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                description: Unique deployment identifier
+                examples:
+                - "deploy-001"
+              timestamp:
+                type: string
+                format: date-time
+                description: When the deployment occurred
+                examples:
+                - "2024-08-13T15:30:00Z"
+              environment:
+                type: string
+                description: Target environment
+                enum:
+                - "production"
+                - "staging"
+                - "development"
+                examples:
+                - "production"
+              status:
+                type: string
+                description: Deployment status
+                enum:
+                - "success"
+                - "failed"
+                - "in_progress"
+                examples:
+                - "success"
+              user:
+                type: string
+                description: User who triggered the deployment
+                examples:
+                - "user-123"
+              version:
+                type: string
+                description: Version deployed
+                examples:
+                - "v1.2.3"
+              duration:
+                type: string
+                description: How long the deployment took
+                examples:
+                - "2m 34s"
+              error:
+                type: string
+                description: Error message if deployment failed
+                examples:
+                - "Build failed: missing dependency"
+        total:
+          type: number
+          description: Total number of deployments
+          examples:
+          - 3
+        authenticated_user:
+          type: string
+          description: ID of the authenticated user
+          examples:
+          - "user-123"
+        scopes:
+          type: array
+          description: OAuth scopes granted to the user
+          items:
+            type: string
+          examples:
+          - ["api:read", "api:write"]
+        message:
+          type: string
+          description: Confirmation message
+          examples:
+          - "🔒 This is a protected endpoint - you needed OAuth to see this!"
+        auth_info:
+          type: object
+          description: Authentication information
+          properties:
+            token_valid:
+              type: boolean
+              description: Whether the token is valid
+            user_id:
+              type: string
+              description: Authenticated user ID
+            scopes:
+              type: array
+              items:
+                type: string
+              description: Granted OAuth scopes
+      example:
+        deployments:
+        - id: "deploy-001"
+          timestamp: "2024-08-13T15:30:00Z"
+          environment: "production"
+          status: "success"
+          user: "user-123"
+          version: "v1.2.3"
+          duration: "2m 34s"
+        total: 3
+        authenticated_user: "user-123"
+        scopes: ["api:read"]
+        message: "🔒 This is a protected endpoint - you needed OAuth to see this!"
+        auth_info:
+          token_valid: true
+          user_id: "user-123"
+          scopes: ["api:read"]
+    OAuthDiscoveryResponse:
+      type: object
+      required:
+      - issuer
+      - authorization_endpoint
+      - token_endpoint
+      properties:
+        issuer:
+          type: string
+          description: The authorization server's issuer identifier
+          examples:
+          - "https://fusionauth.ritza.co"
+        authorization_endpoint:
+          type: string
+          description: URL for the authorization endpoint
+          examples:
+          - "https://fusionauth.ritza.co/oauth2/authorize"
+        token_endpoint:
+          type: string
+          description: URL for the token endpoint
+          examples:
+          - "https://fusionauth.ritza.co/oauth2/token"
+        introspection_endpoint:
+          type: string
+          description: URL for the token introspection endpoint
+          examples:
+          - "https://fusionauth.ritza.co/oauth2/introspect"
+        userinfo_endpoint:
+          type: string
+          description: URL for the userinfo endpoint
+          examples:
+          - "https://fusionauth.ritza.co/oauth2/userinfo"
+        jwks_uri:
+          type: string
+          description: URL for the JSON Web Key Set
+          examples:
+          - "https://fusionauth.ritza.co/.well-known/jwks.json"
+        registration_endpoint:
+          type: string
+          description: URL for dynamic client registration
+          examples:
+          - "https://fusionauth.ritza.co/oauth2/register"
+        response_types_supported:
+          type: array
+          description: OAuth response types supported
+          items:
+            type: string
+          examples:
+          - ["code"]
+        response_modes_supported:
+          type: array
+          description: OAuth response modes supported
+          items:
+            type: string
+          examples:
+          - ["query", "form_post"]
+        grant_types_supported:
+          type: array
+          description: OAuth grant types supported
+          items:
+            type: string
+          examples:
+          - ["authorization_code", "refresh_token", "client_credentials"]
+        subject_types_supported:
+          type: array
+          description: Subject identifier types supported
+          items:
+            type: string
+          examples:
+          - ["public"]
+        id_token_signing_alg_values_supported:
+          type: array
+          description: JWS signing algorithms supported for ID tokens
+          items:
+            type: string
+          examples:
+          - ["RS256"]
+        scopes_supported:
+          type: array
+          description: OAuth scopes supported
+          items:
+            type: string
+          examples:
+          - ["openid", "profile", "email", "api:read", "api:write"]
+        token_endpoint_auth_methods_supported:
+          type: array
+          description: Client authentication methods supported at token endpoint
+          items:
+            type: string
+          examples:
+          - ["client_secret_basic", "client_secret_post", "none"]
+        claims_supported:
+          type: array
+          description: Claims supported in ID tokens
+          items:
+            type: string
+          examples:
+          - ["aud", "exp", "iat", "iss", "sub", "email", "email_verified", "preferred_username", "scope"]
+        code_challenge_methods_supported:
+          type: array
+          description: PKCE code challenge methods supported
+          items:
+            type: string
+          examples:
+          - ["plain", "S256"]
+        introspection_endpoint_auth_methods_supported:
+          type: array
+          description: Client authentication methods supported at introspection endpoint
+          items:
+            type: string
+          examples:
+          - ["client_secret_basic", "client_secret_post"]
+      example:
+        issuer: "https://fusionauth.ritza.co"
+        authorization_endpoint: "https://fusionauth.ritza.co/oauth2/authorize"
+        token_endpoint: "https://fusionauth.ritza.co/oauth2/token"
+        introspection_endpoint: "https://fusionauth.ritza.co/oauth2/introspect"
+        userinfo_endpoint: "https://fusionauth.ritza.co/oauth2/userinfo"
+        jwks_uri: "https://fusionauth.ritza.co/.well-known/jwks.json"
+        registration_endpoint: "https://fusionauth.ritza.co/oauth2/register"
+        response_types_supported: ["code"]
+        response_modes_supported: ["query", "form_post"]
+        grant_types_supported: ["authorization_code", "refresh_token", "client_credentials"]
+        subject_types_supported: ["public"]
+        id_token_signing_alg_values_supported: ["RS256"]
+        scopes_supported: ["openid", "profile", "email", "api:read", "api:write"]
+        token_endpoint_auth_methods_supported: ["client_secret_basic", "client_secret_post", "none"]
+        claims_supported: ["aud", "exp", "iat", "iss", "sub", "email", "email_verified", "preferred_username", "scope"]
+        code_challenge_methods_supported: ["plain", "S256"]
+        introspection_endpoint_auth_methods_supported: ["client_secret_basic", "client_secret_post"]
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      description: OAuth 2.0 authorization for Push Decision API
+      flows:
+        authorizationCode:
+          authorizationUrl: https://fusionauth.ritza.co/oauth2/authorize
+          tokenUrl: https://fusionauth.ritza.co/oauth2/token
+          scopes:
+            api:read: Read access to push decision endpoints
+            api:write: Write access to push decision endpoints (reserved for future use)
